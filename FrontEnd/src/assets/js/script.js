@@ -1,4 +1,4 @@
-import { stateAnalystAgent, coachAgent } from "./agents.js";
+import { stateAnalystAgent, coachAgent } from "../js/agent.js";
 
 const playButton = document.querySelector('.playPause');
 const minutesDisplay = document.getElementById('minutes');
@@ -70,7 +70,7 @@ function startTimer() {
         workSessionSeconds--;
       }
 
-      if(workSessionMinutes ===22 && workSessionSeconds===50)
+      if(workSessionMinutes ===23 && workSessionSeconds===50)
       {
         getScore();
       }
@@ -227,6 +227,7 @@ window.addEventListener('message', async function(event) {
 
     try {
 
+      console.log("Session Data:", sessionData);
       const analysis = await stateAnalystAgent(sessionData);
 
       if (analysis.should_interrupt) {

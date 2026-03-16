@@ -1,5 +1,4 @@
 async function callLocalModel(prompt) {
-
     const response = await fetch("http://localhost:11434/api/generate", {
         method: "POST",
         headers: {
@@ -34,14 +33,23 @@ export async function stateAnalystAgent(sessionData) {
             intervention_type,
             priority_reason
             }
+
+            Return JSON only. No text outside JSON.
+
             `;
 
-    const result = await callLocalModel(prompt);
-    return JSON.parse(result);
+   const result = await callLocalModel(prompt);
+
+    const jsonStart = result.indexOf("{");
+    const jsonEnd = result.lastIndexOf("}") + 1;
+
+    const jsonString = result.substring(jsonStart, jsonEnd);
+
+    return JSON.parse(jsonString);
 }
 
 export async function coachAgent(analysis) {
-
+    console.log("Analysis for Coach Agent:", analysis);
     const prompt = `
         You are a productivity coach.
 

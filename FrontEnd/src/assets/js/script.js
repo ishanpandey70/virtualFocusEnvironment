@@ -1,3 +1,4 @@
+import { stateAnalystAgent, coachAgent } from "../js/agent.js";
 
 const playButton = document.querySelector('.playPause');
 const minutesDisplay = document.getElementById('minutes');
@@ -8,15 +9,14 @@ const workButton = document.getElementById("work");
 const resetButton = document.getElementById("reset");
 const css = document.getElementById("css");
 const result = document.getElementById("result");
+const agentMessage = document.getElementById("agentMessage");
+
 let openWindow=null;
 let obtainedScore = null;
 let totalScore =null;
 let leftOrRight = 0; 
 //0 -> we capture left side 
 //1 -> we capture right side
-
-
-
 
 let sessionTimeMinutes =25;
 let sessionTimeSeconds =0;
@@ -31,10 +31,8 @@ let mode =0;
 
 let bell = new Audio("../src/assets/audio/bell.mp3");
 
-
 minutesDisplay.innerHTML = sessionTimeMinutes.toString().padStart(2, '0');
 secondsDisplay.innerHTML = workSessionSeconds.toString().padStart(2, '0');
-
 
 let totalTime = workSessionMinutes * 60 + workSessionSeconds;
 let shortBreakLength = 5;
@@ -52,10 +50,6 @@ playButton.addEventListener('click', function () {
     clearInterval(intervalId);
   }
 });
-
-
-
-
 
 function startTimer() {
   intervalId = setInterval(() => {
@@ -75,72 +69,64 @@ function startTimer() {
       } else {
         workSessionSeconds--;
       }
-      if(workSessionMinutes ===22 && workSessionSeconds===50)
+
+      if(workSessionMinutes ===23 && workSessionSeconds===50)
       {
-        
         getScore();
       }
-      if(workSessionMinutes==21&& workSessionSeconds==50)
+
+      if(workSessionMinutes==21 && workSessionSeconds==50)
       {
         postureResult.innerHTML = `Your posture score is ${obtainedScore} / ${totalScore}`;
 
         if(openWindow!=null)
-        openWindow.close();
+          openWindow.close();
       }
-
-
     }
   }, 1000);
 }
-
-
-
 
 workButton.addEventListener('click', function(){
   mode =0 ;
   clearInterval(intervalId);
   resetTimer(sessionTimeMinutes,sessionTimeSeconds);
+
   if(isPaused==false)
   {
     isPaused =true;
     playButton.classList.remove('paused');
     playButton.innerHTML = '<i class="icon"></i>'; 
   }
-  
 });
 
 shortBreakButton.addEventListener('click', function(){
   mode =1;
   clearInterval(intervalId);
   resetTimer(shortBreakLength,0);
+
   if(isPaused==false)
   {
     isPaused =true;
     playButton.classList.remove('paused');
     playButton.innerHTML = '<i class="icon"></i>'; 
   }
-  
 });
-
 
 longBreakButton.addEventListener('click', function(){
   mode =2;
   clearInterval(intervalId);
   resetTimer(longBreakLength,0);
+
   if(isPaused==false)
   {
     isPaused =true;
     playButton.classList.remove('paused');
     playButton.innerHTML = '<i class="icon"></i>'; 
   }
-  
 });
 
-
-
-
-
 posture.addEventListener('click',function () {
+
   if(numberOfWindows == 0)
   {
     const windowFeatures = "width=650,height=480";
@@ -151,7 +137,7 @@ posture.addEventListener('click',function () {
     } else {
       leftOrRight=1;
     }
-    //create url based on leftOrRightChoice so that we only detect half of the detections
+
     const url = `posture.html?variable=${encodeURIComponent(leftOrRight)}`;
     openWindow = window.open(url, "_blank", windowFeatures);
 
@@ -160,7 +146,9 @@ posture.addEventListener('click',function () {
 });
 
 resetButton.addEventListener('click', function () {
+
   let time;
+
   if(mode==0){
     time = sessionTimeMinutes;
   }
@@ -171,43 +159,41 @@ resetButton.addEventListener('click', function () {
   else{
     time = longBreakLength;
   }
+
   resetTimer(time,0);
 });
 
 darkBtn.addEventListener('click',function(){
+
   darkBtn.classList.toggle('light');
  
   if(cssMode==0)
- { 
-  cssMode =1;
-  css.href = "../src/assets/css/darkModeStyles.css"  ;
- }
+  { 
+    cssMode =1;
+    css.href = "../src/assets/css/darkModeStyles.css"  ;
+  }
   else{
     cssMode =0;
     css.href = "../src/assets/css/styles.css"  ;
-
   }
-  
-
 });
 
 function resetTimer(timeToSetMinutes, timeToSetSeconds) {
+
   workSessionMinutes = timeToSetMinutes;
   workSessionSeconds = timeToSetSeconds;
+
   minutesDisplay.innerHTML = workSessionMinutes.toString().padStart(2, '0');
   secondsDisplay.innerHTML = workSessionSeconds.toString().padStart(2, '0');
-  //Reset full posture process
+
   if(openWindow!=null)
   {
     numberOfWindows = 0;
     openWindow.close();
     postureResult.innerHTML= "";
   }
-
-
-
-
 }
+
 async function getScore() {
   sendEventToWindowB();
 }
@@ -217,9 +203,49 @@ function sendEventToWindowB() {
   openWindow.postMessage(eventData, '*');
 }
 
-window.addEventListener('message', function(event) {
-  if (event.source === openWindow) {    
+window.addEventListener('message', async function(event) {
+
+  if (event.source === openWindow) {
+
     obtainedScore = event.data.obtainedScore;
     totalScore = event.data.totalScore;
+
+    const postureRatio = obtainedScore / totalScore;
+
+    const sessionData = {
+      mode: mode === 0 ? "work" : mode === 1 ? "short_break" : "long_break",
+      time_remaining_seconds: workSessionMinutes * 60 + workSessionSeconds,
+      session_progress_pct:
+        ((sessionTimeMinutes*60 - (workSessionMinutes*60 + workSessionSeconds)) / (sessionTimeMinutes*60))*100,
+      is_paused: isPaused,
+      pause_count: 0,
+      reset_count: 0,
+      posture_score: obtainedScore,
+      posture_total: totalScore,
+      posture_ratio: postureRatio
+    };
+
+    try {
+
+      console.log("Session Data:", sessionData);
+      const analysis = await stateAnalystAgent(sessionData);
+
+      if (analysis.should_interrupt) {
+
+        const message = await coachAgent(analysis);
+
+        displayMessage(message);
+      }
+
+    } catch(err) {
+      console.error("Agent error:", err);
+    }
   }
 });
+
+function displayMessage(message){
+
+  if(!agentMessage) return;
+
+  agentMessage.innerText = message;
+}
